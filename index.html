@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard YPFB - EOAF</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap');
+        body {
+            font-family: 'Roboto', sans-serif;
+            margin: 0;
+            padding: 20px;
+            background: linear-gradient(135deg, #F5CFB3 0%, #D9F5B3 100%);
+            color: #333;
+        }
+        .header {
+            background: #2C3E50;
+            color: white;
+            padding: 25px;
+            text-align: center;
+            border-radius: 12px;
+            margin-bottom: 20px;
+        }
+        .filter-bar {
+            background: #ECF0F1;
+            padding: 15px;
+            border-radius: 12px;
+            margin-bottom: 25px;
+            text-align: center;
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+        .card {
+            background: white;
+            border-radius: 16px;
+            box-shadow: 0 8px 25px rgba(0,0,0,0.1);
+            padding: 25px;
+            max-width: 1100px;
+            margin: 0 auto;
+        }
+        .waterfall-container {
+            height: 480px;
+        }
+        button {
+            padding: 10px 18px;
+            margin: 5px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 500;
+        }
+        .export-btn {
+            background: #88CEA3;
+            color: white;
+        }
+        .export-btn:hover {
+            background: #2C8C5F;
+        }
+        h2 { color: #2C3E50; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>📊 Dashboard Financiero YPFB</h1>
+        <p>Estado de Origen y Aplicación de Fondos (EOAF) - 2023 / 2024</p>
+    </div>
+
+    <div class="filter-bar">
+        <label><strong>Gestión:</strong></label>
+        <select id="yearFilter" onchange="updateWaterfall()" style="padding:10px 15px; font-size:1.1em; border-radius:8px;">
+            <option value="2023">2023</option>
+            <option value="2024" selected>2024</option>
+        </select>
+        <button onclick="exportToCSV()" class="export-btn">📥 Exportar a CSV</button>
+        <button onclick="exportToExcel()" class="export-btn">📥 Exportar a Excel</button>
+    </div>
+
+    <div class="card">
+        <h2 id="title">Gestión 2024 - Waterfall EOAF</h2>
+        <div class="waterfall-container">
+            <canvas id="waterfallChart"></canvas>
+        </div>
+        <p id="description" style="margin-top:20px; font-size:1.05em; text-align:center;"></p>
+    </div>
+
+    <script>
+        let waterfallChart;
+
+        const eoafData = {
+            2023: {
+                title: "Gestión 2023 - Waterfall EOAF",
+                labels: ['Inicio', 'Pasivo CP', 'Activo Fijo', 'Disponible', 'Otros Orígenes', 'CxC LP', 'Provisiones CP', 'Dividendos', 'Otras Aplic.', 'Total'],
+                values: [0, 4418.6, 1711.1, 830.8, 483.6, -5041.4, -1234.5, -540.1, -628.1, 0],
+                desc: "Principal fuente: Aumento de Pasivo Exigible a Corto Plazo (Bs 4.418 millones)"
+            },
+            2024: {
+                title: "Gestión 2024 - Waterfall EOAF",
+                labels: ['Inicio', 'Pasivos Diferidos CP', 'Inv. Financieras LP', 'Impuestos CP', 'Otros Orígenes', 'Resultados Acumulados', 'Documentos CP', 'CxC LP', 'Otras Aplic.', 'Total'],
+                values: [0, 6410.9, 4882.7, 2687.7, 4958.9, -4241.1, -4476.3, -3938.6, -6284.3, 0],
+                desc: "Principales fuentes: Pasivos diferidos y liquidación de inversiones financieras"
+            }
+        };
+
+        function updateWaterfall() {
+            const year = document.getElementById('yearFilter').value;
+            const data = eoafData[year];
+
+            document.getElementById('title').textContent = data.title;
+            document.getElementById('description').innerHTML = `<strong>${data.desc}</strong>`;
+
+            if (waterfallChart) waterfallChart.destroy();
+
+            const ctx = document.getElementById('waterfallChart');
+            waterfallChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: data.labels,
+                    datasets: [{
+                        label: 'Movimientos (Millones Bs)',
+                        data: data.values,
+                        backgroundColor: (context) => {
+                            const value = context.raw;
+                            if (value === 0) return '#2C3E50';
+                            return value > 0 ? '#F5CFB3' : '#CEB3F5';
+                        },
+                        borderColor: '#fff',
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: { callbacks: { label: (ctx) => ctx.raw + ' Millones Bs' }}
+                    },
+                    scales: {
+                        y: { beginAtZero: true, title: { display: true, text: 'Millones de Bolivianos' }}
+                    }
+                }
+            });
+        }
+
+        function exportToCSV() {
+            const year = document.getElementById('yearFilter').value;
+            const data = eoafData[year];
+            
+            let csvContent = "data:text/csv;charset=utf-8,";
+            csvContent += "Concepto,Monto (Millones Bs),Tipo\n";
+            
+            data.labels.forEach((label, index) => {
+                const value = data.values[index];
+                const tipo = value > 0 ? "Origen" : (value < 0 ? "Aplicación" : "Total");
+                csvContent += `"${label}",${value},${tipo}\n`;
+            });
+
+            const encodedUri = encodeURI(csvContent);
+            const link = document.createElement("a");
+            link.setAttribute("href", encodedUri);
+            link.setAttribute("download", `EOAF_YPFB_${year}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+
+        function exportToExcel() {
+            // Excel compatible CSV
+            const year = document.getElementById('yearFilter').value;
+            const data = eoafData[year];
+            
+            let csvContent = "data:application/vnd.ms-excel;charset=utf-8,";
+            csvContent += "EOAF YPFB - Gestión " + year + "\n\n";
+            csvContent += "Concepto,Monto (Millones Bs),Tipo\n";
+            
+            data.labels.forEach((label, index) => {
+                const value = data.values[index];
+                const tipo = value > 0 ? "Origen" : (value < 0 ? "Aplicación" : "Total");
+                csvContent += `"${label}",${value},${tipo}\n`;
+            });
+
+            const encodedUri = encodeURI(csvContent);
+            const link = document.createElement("a");
+            link.setAttribute("href", encodedUri);
+            link.setAttribute("download", `EOAF_YPFB_${year}.xls`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            
+            alert("Archivo descargado. Ábrelo con Excel.");
+        }
+
+        // Cargar inicial
+        window.onload = updateWaterfall;
+    </script>
+</body>
+</html>
